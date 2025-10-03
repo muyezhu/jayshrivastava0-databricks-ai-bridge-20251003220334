@@ -51,7 +51,6 @@ from langchain_core.runnables import Runnable, RunnableMap, RunnablePassthrough
 from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langchain_core.utils.pydantic import is_basemodel_subclass
-from mlflow.deployments import BaseDeploymentClient  # type: ignore
 from pydantic import BaseModel, ConfigDict, Field
 
 from databricks_langchain.utils import get_deployment_client
@@ -208,7 +207,7 @@ class ChatDatabricks(BaseChatModel):
 
     """  # noqa: E501
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, arbitrary_types_allowed=True)
 
     model: str = Field(alias="endpoint")
     """Name of Databricks Model Serving endpoint to query."""
@@ -228,7 +227,7 @@ class ChatDatabricks(BaseChatModel):
     """
     stream_usage: bool = False
     """Any extra parameters to pass to the endpoint."""
-    client: Optional[BaseDeploymentClient] = Field(default=None, exclude=True)  #: :meta private:
+    client: Optional[Any] = Field(default=None, exclude=True)  #: :meta private:
 
     @property
     def endpoint(self) -> str:
@@ -252,7 +251,9 @@ class ChatDatabricks(BaseChatModel):
 
     def __init__(self, **kwargs: Any):
         super().__init__(**kwargs)
-        self.client = get_deployment_client(self.target_uri)
+        # Only initialize client if not provided by the user
+        if self.client is None:
+            self.client = get_deployment_client(self.target_uri)
         self.extra_params = self.extra_params or {}
 
     @property

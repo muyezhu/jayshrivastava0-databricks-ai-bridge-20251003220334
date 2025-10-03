@@ -33,6 +33,7 @@ from tests.utils.chat_models import (  # noqa: F401
     llm,
     mock_client,
 )
+from unittest.mock import MagicMock
 
 
 def test_dict(llm: ChatDatabricks) -> None:
@@ -58,6 +59,46 @@ def test_dict_with_endpoint() -> None:
     assert d["_type"] == "chat-databricks"
     assert d["model"] == "databricks-meta-llama-3-3-70b-instruct"
     assert d["target_uri"] == "databricks"
+
+
+def test_custom_client_preserved() -> None:
+    """Test that a custom client passed to ChatDatabricks is preserved."""
+    # Create a custom mock client with a predict method
+    custom_client = MagicMock()
+    custom_client.predict.return_value = _MOCK_CHAT_RESPONSE
+    
+    # Create ChatDatabricks instance with custom client
+    llm = ChatDatabricks(
+        model="databricks-meta-llama-3-3-70b-instruct",
+        target_uri="databricks",
+        client=custom_client
+    )
+    
+    # Verify the custom client is preserved
+    assert llm.client is custom_client
+    
+    # Test that the custom client is actually used
+    messages = [
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": "Hello!"}
+    ]
+    result = llm.invoke(messages)
+    
+    # Verify the custom client's predict method was called
+    custom_client.predict.assert_called_once()
+    assert result.content == _MOCK_CHAT_RESPONSE["choices"][0]["message"]["content"]
+
+
+def test_default_client_creation(mock_client) -> None:
+    """Test that default client is created when not provided."""
+    # Create ChatDatabricks instance without custom client
+    llm = ChatDatabricks(
+        model="databricks-meta-llama-3-3-70b-instruct",
+        target_uri="databricks"
+    )
+    
+    # Verify a client was created (not None)
+    assert llm.client is not None
 
 
 def test_chat_model_predict(llm: ChatDatabricks) -> None:
