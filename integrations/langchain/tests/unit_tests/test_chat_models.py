@@ -1,6 +1,7 @@
 """Test chat model integration."""
 
 import json
+from unittest import mock
 
 import mlflow  # type: ignore # noqa: F401
 import pytest
@@ -19,6 +20,7 @@ from langchain_core.messages import (
 )
 from langchain_core.messages.tool import ToolCallChunk
 from langchain_core.runnables import RunnableMap
+from mlflow.deployments import BaseDeploymentClient
 from pydantic import BaseModel, Field
 
 from databricks_langchain.chat_models import (
@@ -68,6 +70,18 @@ def test_chat_model_predict(llm: ChatDatabricks) -> None:
         ]
     )
     assert res.content == _MOCK_CHAT_RESPONSE["choices"][0]["message"]["content"]  # type: ignore[index]
+
+
+@mock.patch("databricks_langchain.chat_models.get_deployment_client")
+def test_chat_model_custom_client(mock_get_client) -> None:
+    custom_client = mock.MagicMock(spec=BaseDeploymentClient)
+    llm = ChatDatabricks(
+        model="databricks-meta-llama-3-3-70b-instruct",
+        target_uri="databricks",
+        client=custom_client,
+    )
+    assert llm.client == custom_client
+    mock_get_client.assert_not_called()
 
 
 def test_chat_model_stream(llm: ChatDatabricks) -> None:
